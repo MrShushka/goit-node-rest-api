@@ -4,6 +4,7 @@ import {
   removeContact as removeContactService,
   addContact,
   updateContact as updateContactService,
+  updateStatusContact,
 } from "../services/contactsServices.js";
 import {
   createContactSchema,
@@ -63,10 +64,24 @@ async function updateContact(req, res) {
   return res.status(200).json(updated);
 }
 
+// Новий контролер для оновлення favorite
+async function updateFavorite(req, res) {
+  if (!req.body || typeof req.body.favorite === "undefined") {
+    return res.status(400).json({ message: "Missing field favorite" });
+  }
+  const { contactId } = req.params;
+  const updated = await updateStatusContact(contactId, req.body);
+  if (!updated) {
+    return res.status(404).json({ message: "Not found" });
+  }
+  return res.status(200).json(updated);
+}
+
 export {
   getAllContacts,
   getOneContact,
   removeContact,
   createContact,
   updateContact,
+  updateFavorite,
 };
