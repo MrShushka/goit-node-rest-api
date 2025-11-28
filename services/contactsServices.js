@@ -1,94 +1,48 @@
-import * as fs from "fs/promises";
-import path from "path";
-import { nanoid } from "nanoid";
+import { Contact } from "../db/connection.js";
 
-// Абсолютний шлях до поточного каталогу
-const __dirname = path.resolve();
-
-const contactsPath = path.join(__dirname, "db/contacts.json");
-
+// Повертає масив всіх контактів
 async function listContacts() {
-  try {
-    const data = await fs.readFile(contactsPath, "utf-8");
-    return JSON.parse(data); // Повертає масив контактів
-  } catch (error) {
-    // Якщо файл не існує або пошкоджений, повертаємо порожній масив
-    if (error.code === "ENOENT") {
-      return [];
-    }
-    throw error;
-  }
+  const contacts = await Contact.findAll();
+  return contacts;
 }
 
 async function getContactById(contactId) {
-  const contacts = await listContacts();
-  const contact = contacts.find((c) => c.id === contactId);
-  return contact || null; // Повертає об'єкт контакту або null
+  const contact = await Contact.findByPk(contactId);
+  return contact || null;
 }
 
 async function removeContact(contactId) {
-  const contacts = await listContacts();
-  const index = contacts.findIndex((c) => c.id === contactId);
-
-  if (index === -1) {
-    return null; // Повертає null, якщо контакт не знайдений
-  }
-
-  const [removedContact] = contacts.splice(index, 1);
-
-  // Перезаписуємо файл без видаленого контакту
-  await fs.writeFile(contactsPath, JSON.stringify(contacts, null, 2));
-
-  return removedContact; // Повертає об'єкт видаленого контакту
+  const contact = await Contact.findByPk(contactId);
+  if (!contact) return null;
+  await contact.destroy();
+  return contact;
 }
 
 async function addContact(name, email, phone) {
-  const contacts = await listContacts();
-
-  // Генеруємо унікальний ID
-  const newContact = {
-    id: nanoid(),
-    name,
-    email,
-    phone,
-  };
-
-  contacts.push(newContact);
-
-  // Перезаписуємо файл з новим контактом
-  await fs.writeFile(contactsPath, JSON.stringify(contacts, null, 2));
-
-  return newContact; // Повертає об'єкт доданого контакту
+  const newContact = await Contact.create({ name, email, phone });
+  return newContact;
 }
 
-// Додаю функцію оновлення контакту
 async function updateContact(contactId, data) {
-  const contacts = await listContacts();
-  const index = contacts.findIndex((c) => c.id === contactId);
-
-  if (index === -1) {
-    return null;
-  }
-
-  // Оновлюємо тільки передані поля
-  const updatedContact = {
-    ...contacts[index],
-    ...data,
-    id: contacts[index].id, // гарантовано зберігаємо id
-  };
-
-  contacts[index] = updatedContact;
-
-  await fs.writeFile(contactsPath, JSON.stringify(contacts, null, 2));
-
-  return updatedContact;
+  const contact = await Contact.findByPk(contactId);
+  if (!contact) return null;
+  const updated = await contact.update(data);
+  return updated;
 }
 
-// Експорт функцій
+// Оновлення тільки статусу favorite
+async function updateStatusContact(contactId, body) {
+  const contact = await Contact.findByPk(contactId);
+  if (!contact) return null;
+  const updated = await contact.update({ favorite: body.favorite });
+  return updated;
+}
+
 export {
   listContacts,
   getContactById,
   removeContact,
   addContact,
   updateContact,
+  updateStatusContact,
 };
